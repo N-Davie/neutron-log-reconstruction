@@ -22,11 +22,13 @@ def demo():
     nk[(z >= 1720) & (z < 1740)] = np.nan
     return pd.DataFrame(dict(MD=z.round(2), GR=20+110*clay+noise(3),
         RHOB=2.65-1.65*pore-.12*clay+noise(.02),
-        BK=.12/(pore*water)**2 * np.exp(noise(.1)), NK=nk))
+        BK=.12/(pore*water)**2 * np.exp(noise(.1)), NK=nk, DS=216+12*clay+noise(2)))
 
 
-def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer):
+def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer, caliper=None, *, refit=True):
     cols = [md, target, density, gamma, *resistivity]
+    if caliper is not None:
+        cols.append(caliper)
     if len(set(cols)) != len(cols) or not resistivity:
         raise ValueError("Select distinct columns including at least one resistivity.")
     reserved = ['NK_MODEL', 'NK_FILLED', 'NK_SOURCE', 'NK_OOD']
@@ -40,7 +42,9 @@ def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer):
         raise ValueError("Replace infinite target values with blanks.")
     x = a[:, 2:].copy()
     valid = np.isfinite(x).all(axis=1) & (x[:, 2:] > 0).all(axis=1)
-    x[valid, 2:] = np.log10(x[valid, 2:])
+    # Only the resistivity channels use a log transform. Diameter stays linear.
+    rt = slice(2, 2 + len(resistivity))
+    x[valid, rt] = np.log10(x[valid, rt])
     known = valid & np.isfinite(y)
     lo, hi = interval
     if not (lo < hi and buffer >= 0):
@@ -69,6 +73,8 @@ def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer):
             R2=r2_score(y[test], pred) if np.ptp(y[test]) else np.nan))
         if name == 'MLP':
             audit = pd.DataFrame(dict(MD=z[test], measured=y[test], predicted=pred))
+    if not refit:
+        return None, pd.DataFrame(scores), audit
     # Refit on all complete rows only after blind scoring.
     p = np.full(len(z), np.nan)
     p[valid] = fit(known, valid)
@@ -87,16 +93,17 @@ def main():
     for key, default in [('md','MD'), ('target','NK'), ('density','RHOB'), ('gamma','GR')]:
         parser.add_argument('--'+key, default=default)
     parser.add_argument('--rt', nargs='+', default=['BK'])
+    parser.add_argument('--caliper', help='Optional positive borehole diameter column')
     parser.add_argument('--holdout', nargs=2, type=float)
     parser.add_argument('--buffer', type=float, default=5)
-    parser.add_argument('--null', nargs='+', type=float, default=[-999.25, -999])
+    parser.add_argument('--null', nargs='+', type=float, default=[-999.25, -999, -9999])
     parser.add_argument('--out', default='results')
     args = parser.parse_args()
     if args.csv and not args.holdout:
         parser.error('Choose a measured interval with --holdout TOP BASE')
     df = pd.read_csv(args.csv, na_values=args.null) if args.csv else demo()
     out, scores, audit = reconstruct(df, args.md, args.target, args.density,
-        args.gamma, args.rt, args.holdout or [1600, 1630], args.buffer)
+        args.gamma, args.rt, args.holdout or [1600, 1630], args.buffer, args.caliper)
     folder = Path(args.out)
     folder.mkdir(exist_ok=True, parents=True)
     for name, frame in [('logs',out), ('metrics',scores), ('blind',audit)]:

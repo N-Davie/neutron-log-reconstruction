@@ -24,3 +24,29 @@ class TestLogs(unittest.TestCase):
         df.loc[1,'MD'] = df.MD.iloc[0]
         with self.assertRaises(ValueError):
             run()
+
+    def test_caliper(self):
+        df = demo()
+        df.loc[2200:2202, 'DS'] = [np.nan, 0, -1]
+        df.loc[2203, 'DS'] = 500
+        df.loc[1, 'DS'] = np.nan
+        args = (df, 'MD', 'NK', 'RHOB', 'GR', ['BK'], [1600, 1630], 5)
+        out, _, audit = reconstruct(*args, caliper='DS')
+        self.assertTrue(out.NK_FILLED.iloc[2200:2203].isna().all())
+        self.assertTrue(out.NK_OOD.iloc[2203])
+        self.assertEqual(out.NK_FILLED.iloc[1], df.NK.iloc[1])
+        df.loc[1000:1299, 'DS'] += 100
+        changed = reconstruct(*args, caliper='DS', refit=False)[2]
+        self.assertFalse(np.allclose(audit.predicted, changed.predicted))
+        with self.assertRaises(ValueError):
+            reconstruct(*args, caliper='NK')
+
+    def test_paired_depths(self):
+        from compare_caliper import compare
+        df = demo()
+        df.loc[10,'DS'] = np.nan
+        pred, scores = compare(df,'MD','NK','RHOB','GR',['BK'],'DS',
+                               1500,1560,30,5)
+        self.assertEqual(len(pred),599)
+        self.assertTrue(pred.MD.is_unique)
+        self.assertEqual(scores.n.tolist(),[299,299,300,300,599,599])

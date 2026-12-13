@@ -29,7 +29,7 @@ Export a comma-separated UTF-8 CSV with a header, decimal points and one
 row per depth including rows with missing neutron measurements. Use increasing
 MD in metres. Align tools and check depth shifts, tool changes, washouts and
 bad samples before export. Use consistent units throughout the well.
-Blank cells, -999 and -999.25 are treated as missing by default.
+Blank cells, -999, -9999 and -999.25 are treated as missing by default.
 Use --null to replace the sentinel list. Zero neutron values are retained.
 
 Choose a **measured** interval for blind testing, separate from the real gap.
@@ -44,6 +44,37 @@ The BKZ names are placeholders for separate positive apparent-resistivity
 curves in ohm metres. BK and BKZ instruments have different responses.
 Refit with the selected channels. Use a single neutron curve in its native
 units. The script does not convert count rates to neutron porosity.
+
+## Optional caliper input
+
+Use a depth-aligned borehole diameter trace to model changes in log response
+associated with hole size. The original model remains the default. Example:
+
+```bash
+python reconstruct.py well.csv --target NKTB --density GGKP --gamma GK --rt BK --caliper DS --holdout 1600 1630 --out with_ds
+```
+
+The diameter is standardized on training rows in its original linear scale.
+Only resistivity is log-transformed. Use one consistent diameter unit per well.
+Missing, infinite or nonpositive diameter readings prevent prediction in this mode.
+Measured neutron samples are preserved. NK_OOD includes the diameter range.
+This feature does not correct tool readings or identify washouts by itself.
+The synthetic demo also accepts --caliper DS for a smoke test.
+
+### Compare with and without diameter
+
+```bash
+python compare_caliper.py well.csv --target NKTB --density GGKP --gamma GK --rt BK --caliper DS --interval 1600 1810 --width 30 --buffer 5 --out comparison_b
+```
+
+Both models use the same complete rows inside the requested half-open interval.
+Each depth block is withheld once. Training excludes a buffer on either side.
+Choose a range with at least 10 complete measurements per block (including
+the last partial block) and 50 training rows outside each buffered block.
+The script writes predictions.csv and comparison.csv with per-block metrics
+and pooled scores computed across all blind predictions. Compare each neutron
+channel separately. Check convergence warnings and individual blocks before
+choosing the feature. Confirm any gain on independent wells or new intervals.
 
 ## Validation and output
 
