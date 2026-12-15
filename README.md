@@ -1,26 +1,39 @@
 # Neutron log reconstruction
 
-Fill gaps in a neutron log using density, gamma ray and resistivity from the same well. The model preserves measured samples and flags predictions outside the training range.
+**A reproducible single-well example of filling neutron log gaps with companion logs.** Bulk density, gamma ray and resistivity are the default inputs; caliper (borehole diameter) is optional. Measured values are preserved, and predictions beyond the training feature ranges are flagged.
 
-![Three input logs and the predicted neutron response compared with withheld synthetic values](preview.png)
+![Synthetic well: missing neutron input, MLP-filled gap, and blind prediction against synthetic reference](examples/synthetic_preview.png)
 
-**Synthetic benchmark** · On a 30 m blind interval, the neural network reached R² = 0.974. Ridge regression scored slightly higher (0.975). Field validation is pending.
+**How to read the figure:** A shows missing input at 1720–1740 m; B shows the MLP fill at those depths, not independently verified measurements. C shows a separate measured-in-simulation interval at 1600–1630 m withheld for evaluation; its orange curve was predicted before refitting. All three panels are synthetic.
 
-## Model
+## Try it in five commands
 
-A small CPU regression experiment for a single well. A 32 → 16 tanh MLP
-estimates missing neutron samples from depth-matched bulk density, gamma ray
-and one or more log10 resistivity channels. There is no physics loss.
-Depth defines the split and is excluded from the features.
-
-## Quick start
-
-Tested with Python 3.12.16. Use a fresh virtual environment.
+From the repository root, in a Python 3.12 virtual environment:
 
 ```bash
 python -m pip install -r requirements.txt
-python reconstruct.py
+python examples/generate_demo.py --out demo
+python reconstruct.py demo/synthetic_well.csv --holdout 1600 1630 --out demo/run
+python reconstruct.py demo/synthetic_well.csv --holdout 1600 1630 --caliper DS --out demo/run_ds
 python -m unittest
+```
+
+The example generator produces a public, reproducible CSV from seed 42. It needs no LAS, account, or field data. Its 3,000 rows cover 1500–1799.9 m on a 0.1 m measured-depth (MD) grid. The columns are MD (m), GR (synthetic gamma response), RHOB (g/cm³), BK (Ω·m), NK (fraction) and DS (synthetic diameter, mm). The input CSV contains 200 blank NK samples. The reconstruction writes:
+
+| Output in each run directory | What to inspect |
+| --- | --- |
+| `logs.csv` | `NK_FILLED` and `NK_SOURCE`: expect 2,800 measured and 200 predicted samples in the default synthetic run. |
+| `blind.csv`, `blind.png` | Predictions versus reference for the 300 separately held-out rows. |
+| `metrics.csv` | MAE, RMSE and R² on the same blind rows for Mean, Ridge and MLP. |
+
+## Baselines and limits
+
+With the default synthetic holdout and 5 m exclusion buffer, both Ridge and MLP reach approximately **0.97 R²**, with Ridge slightly ahead in the reference run. They use the same test rows and training-only scaling. The MLP (32 → 16, tanh) is an experiment, not a required improvement over Ridge. This is not a PINN, a field validation, or evidence of transfer to other wells.
+
+The caliper runs are comparisons, not automatic corrections. Evaluate each neutron probe separately (for example, run once with `--target NKTB` and again with `--target NKTM` on your own aligned CSV); never infer that a gain on one probe applies to another. Example blocked comparison on the bundled generator's output:
+
+```bash
+python compare_caliper.py demo/synthetic_well.csv --target NK --density RHOB --gamma GR --rt BK --caliper DS --interval 1600 1690 --width 30 --buffer 5 --out demo/compare
 ```
 
 ## Your well
