@@ -1,0 +1,22 @@
+# Local credentials and Python environments
+.env
+.env.*
+*.[pP][eE][mM]
+*.[kK][eE][yY]
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Keep original well logs and local experiment outputs out of Git.
+*.[lL][aA][sS]
+*.[dD][lL][iI][sS]
+local-data/
+results/
+comparison/
+demo/
+demo-out/
+run_bk/
+run_bkz/
+with_ds/
+comparison_b/

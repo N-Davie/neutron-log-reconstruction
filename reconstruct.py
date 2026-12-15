@@ -25,6 +25,12 @@ def demo():
         BK=.12/(pore*water)**2 * np.exp(noise(.1)), NK=nk, DS=216+12*clay+noise(2)))
 
 
+def validate_depth(depth):
+    """Reject unusable depth axes before selecting any depth intervals."""
+    if not np.isfinite(depth).all() or not (np.diff(depth) > 0).all():
+        raise ValueError("MD must be finite and strictly increasing.")
+
+
 def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer, caliper=None, *, refit=True):
     cols = [md, target, density, gamma, *resistivity]
     if caliper is not None:
@@ -36,8 +42,7 @@ def reconstruct(df, md, target, density, gamma, resistivity, interval, buffer, c
         raise ValueError("Output columns already exist.")
     a = df[cols].apply(pd.to_numeric, errors='raise').to_numpy(float)
     z, y = a[:, 0], a[:, 1]
-    if not np.isfinite(z).all() or not (np.diff(z) > 0).all():
-        raise ValueError("MD must be finite and strictly increasing.")
+    validate_depth(z)
     if np.isinf(y).any():
         raise ValueError("Replace infinite target values with blanks.")
     x = a[:, 2:].copy()

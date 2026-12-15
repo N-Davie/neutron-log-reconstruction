@@ -4,14 +4,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from reconstruct import reconstruct
+from reconstruct import reconstruct, validate_depth
 
 
 def compare(df, md, target, density, gamma, rt, caliper, start, stop, width, buffer):
     if not (np.isfinite([start, stop, width, buffer]).all() and start < stop and width > 0):
         raise ValueError("Check the depth range and block width.")
-    diameter = pd.to_numeric(df[caliper])
-    common = df.loc[df[md].between(start, stop, inclusive='left')
+    depth = pd.to_numeric(df[md], errors='raise').to_numpy(float)
+    validate_depth(depth)
+    diameter = pd.to_numeric(df[caliper], errors='raise').to_numpy(float)
+    common = df.loc[(depth >= start) & (depth < stop)
                     & np.isfinite(diameter) & (diameter > 0)]
     blocks = []
     edges = np.r_[np.arange(start, stop, width), stop]

@@ -38,6 +38,14 @@ python compare_caliper.py demo/synthetic_well.csv --target NK --density RHOB --g
 
 ## Your well
 
+Keep real well CSVs and all outputs derived from them out of Git. In particular,
+`logs.csv` retains **all input columns**, which may include well identifiers or
+other sensitive metadata. Use `local-data/` for private inputs and experiment
+outputs. Review and de-identify any artifact before sharing it, and publish
+only synthetic examples in this repository. Ignore rules are a safeguard, not
+a substitute for reviewing staged files.
+
+
 Export a comma-separated UTF-8 CSV with a header, decimal points and one
 row per depth including rows with missing neutron measurements. Use increasing
 MD in metres. Align tools and check depth shifts, tool changes, washouts and
